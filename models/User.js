@@ -24,11 +24,11 @@ const userSchema = new mongoose.Schema(
 
     glidePoints: {
       type: Number,
-      default: 0, // start with zero points
+      default: 0, 
     },
 
     tags: {
-      type: [String], // store tags like ["eco-friendly", "verified", "top-rider"]
+      type: [String], 
       default: [],
     },
 
