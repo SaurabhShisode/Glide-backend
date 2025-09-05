@@ -2,8 +2,21 @@ import mongoose from "mongoose";
 
 const campusRideSchema = new mongoose.Schema({
   source: { type: String, required: true },
-  destination: { type: String, required: true },
-  createdAt: { type: Date, default: Date.now }
+  
+  createdAt: { type: Date, default: Date.now },
+
+
+  creator: { 
+    type: mongoose.Schema.Types.ObjectId, 
+    ref: "User", 
+    required: true 
+  },
+
+
+  taker: { 
+    type: mongoose.Schema.Types.ObjectId, 
+    ref: "User" 
+  }
 });
 
 export default mongoose.model("CampusRide", campusRideSchema);
