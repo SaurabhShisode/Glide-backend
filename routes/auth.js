@@ -14,21 +14,6 @@ const generateToken = (user) => {
 };
 
 
-router.post("/register", async (req, res) => {
-  try {
-    const { name, email, password } = req.body;
-    const existing = await User.findOne({ email });
-    if (existing) return res.status(400).json({ message: "User already exists" });
-
-    const hashed = await bcrypt.hash(password, 10);
-    const user = await User.create({ name, email, password: hashed });
-
-    res.json({ token: generateToken(user) });
-  } catch (err) {
-    res.status(500).json({ message: "Server error" });
-  }
-});
-
 
 router.post("/login", async (req, res) => {
   try {
@@ -39,7 +24,37 @@ router.post("/login", async (req, res) => {
     const isMatch = await bcrypt.compare(password, user.password);
     if (!isMatch) return res.status(400).json({ message: "Invalid credentials" });
 
-    res.json({ token: generateToken(user) });
+    res.json({ token: generateToken(user),user: {
+        id: user._id,
+        name: user.name,
+        email: user.email,
+        glidePoints: user.glidePoints,
+        tags: user.tags,
+      }, });
+  } catch (err) {
+    res.status(500).json({ message: "Server error" });
+  }
+});
+
+router.post("/register", async (req, res) => {
+  try {
+    const { name, email, password } = req.body;
+    const existing = await User.findOne({ email });
+    if (existing) return res.status(400).json({ message: "User already exists" });
+
+    const hashed = await bcrypt.hash(password, 10);
+    const user = await User.create({ name, email, password: hashed });
+
+    res.json({
+      token: generateToken(user),
+      user: {
+        id: user._id,
+        name: user.name,
+        email: user.email,
+        glidePoints: user.glidePoints,
+        tags: user.tags,
+      },
+    });
   } catch (err) {
     res.status(500).json({ message: "Server error" });
   }
@@ -53,16 +68,25 @@ router.post("/google", async (req, res) => {
 
     const decoded = await admin.auth().verifyIdToken(idToken);
 
-   
     let user = await User.findOne({ email: decoded.email });
     if (!user) {
       user = await User.create({
         name: decoded.name || decoded.email.split("@")[0],
-        email: decoded.email,password: "1234567"
+        email: decoded.email,
+        password: await bcrypt.hash("1234567", 10),
       });
     }
 
-    res.json({ token: generateToken(user) });
+    res.json({
+      token: generateToken(user),
+      user: {
+        id: user._id,
+        name: user.name,
+        email: user.email,
+        glidePoints: user.glidePoints,
+        tags: user.tags,
+      },
+    });
   } catch (err) {
     console.error("Google Auth Error:", err.message || err);
     res.status(400).json({ message: "Google authentication failed" });

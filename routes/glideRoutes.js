@@ -31,6 +31,7 @@ router.get("/glide-campus", async (req, res) => {
 
 
 router.post("/glide-away", async (req, res) => {
+  
   try {
     const { source, destination, date, price, creator } = req.body;
     if (!source || !destination || !date || !price || !creator) {
