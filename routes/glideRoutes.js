@@ -20,18 +20,62 @@ router.post("/glide-campus", async (req, res) => {
 router.get("/glide-campus", async (req, res) => {
   try {
     const { source } = req.query;
-    const rides = await CampusRide.find({
+
+    const oneMonthAgo = new Date();
+    oneMonthAgo.setMonth(oneMonthAgo.getMonth() - 1);
+
+    const matchQuery = {
       ...(source && { source }),
-    }).populate("creator taker", "name email");
-    res.json({ rides });
+    };
+
+    const [rides, stats] = await Promise.all([
+      CampusRide.find(matchQuery)
+        .populate("creator", "name email tags") 
+        .populate("taker", "name email"),
+      CampusRide.aggregate([
+        {
+          $match: {
+            ...matchQuery,
+            taker: { $exists: true, $ne: null },
+            createdAt: { $gte: oneMonthAgo },
+          },
+        },
+        {
+          $group: {
+            _id: "$source",
+            monthlyUsageCount: { $sum: 1 },
+          },
+        },
+      ]),
+    ]);
+
+  
+    const statsMap = new Map(
+      stats.map((item) => [item._id, item.monthlyUsageCount])
+    );
+
+
+    const ridesWithDetails = rides.map((ride) => ({
+      ...ride.toObject(),
+      monthlyUsageCount: statsMap.get(ride.source) || 0,
+      creatorInfo: {
+        name: ride.creator?.name,
+        email: ride.creator?.email,
+        tags: ride.creator?.tags || [], 
+      },
+    }));
+   
+
+    res.json({ rides: ridesWithDetails });
   } catch (err) {
     res.status(500).json({ message: "Server Error", error: err.message });
   }
 });
 
 
+
 router.post("/glide-away", async (req, res) => {
-  
+
   try {
     const { source, destination, date, price, creator } = req.body;
     if (!source || !destination || !date || !price || !creator) {
@@ -45,6 +89,8 @@ router.post("/glide-away", async (req, res) => {
       creator,
       members: [creator],
     });
+
+  
     res.json({ message: "Away ride group created", ride: newRide });
   } catch (err) {
     res.status(500).json({ message: "Server Error", error: err.message });
@@ -73,14 +119,23 @@ router.put("/glide-away/join/:rideId", async (req, res) => {
 router.get("/glide-away", async (req, res) => {
   try {
     const { source, destination } = req.query;
+
     const rides = await AwayRide.find({
-      ...(source && { source }),
-      ...(destination && { destination }),
+      ...(source && { source: { $regex: new RegExp(`^${source}$`, "i") } }),
+      ...(destination && { destination: { $regex: new RegExp(`^${destination}$`, "i") } }),
     }).populate("creator members", "name email");
-    res.json({ rides });
+
+  
+    const ridesWithCount = rides.map((ride) => ({
+      ...ride.toObject(),
+      memberCount: ride.members?.length || 0,
+    }));
+
+    res.json({ rides: ridesWithCount });
   } catch (err) {
     res.status(500).json({ message: "Server Error", error: err.message });
   }
 });
+
 
 export default router;
