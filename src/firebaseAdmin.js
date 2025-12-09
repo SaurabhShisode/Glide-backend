@@ -1,5 +1,5 @@
 import admin from "firebase-admin"
-import serviceKey from "./serviceKey.js"
+import serviceKey from "..serviceAccountKey.js"
 
 const app = admin.initializeApp({
   credential: admin.credential.cert({
