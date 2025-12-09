@@ -9,14 +9,25 @@ const router = express.Router();
 
 router.post("/glide-campus", async (req, res) => {
   try {
-    const { source, creator } = req.body;
-    if (!source || !creator) {
-      return res.status(400).json({ message: "Source and creator are required" });
+    const { source, creator, price } = req.body;
+
+    if (!source || !creator || !price) {
+      return res.status(400).json({ 
+        message: "Source, creator and price are required" 
+      });
     }
-    const newRide = await CampusRide.create({ source, creator });
-    res.json({ message: "Campus ride created", ride: newRide });
+
+    const newRide = await CampusRide.create({ source, creator, price });
+
+    res.json({ 
+      message: "Campus ride created", 
+      ride: newRide 
+    });
   } catch (err) {
-    res.status(500).json({ message: "Server Error", error: err.message });
+    res.status(500).json({ 
+      message: "Server Error", 
+      error: err.message 
+    });
   }
 });
 

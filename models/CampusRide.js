@@ -11,7 +11,7 @@ const campusRideSchema = new mongoose.Schema({
     ref: "User", 
     required: true 
   },
-
+  price: { type: Number, required: true }, 
 
   taker: { 
     type: mongoose.Schema.Types.ObjectId, 
