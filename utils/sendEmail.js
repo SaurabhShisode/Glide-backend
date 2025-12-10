@@ -3,7 +3,8 @@ import { transporter } from "./transporter.js";
 export async function sendEmail({ to, subject, html }) {
   try {
     const info = await transporter.sendMail({
-      from: `"Glide" <${process.env.EMAIL_FROM}>`,
+      from: `"Glide" <${process.env.BREVO_USER}>`,
+
       to,
       subject,
       html,
