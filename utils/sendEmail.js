@@ -1,30 +1,22 @@
-import nodemailer from "nodemailer";
+import { Resend } from "resend";
 import dotenv from "dotenv";
 dotenv.config();
 
-const transporter = nodemailer.createTransport({
-  service: "gmail",
-  auth: {
-    user: process.env.EMAIL_USER,
-    pass: process.env.EMAIL_PASS,
-  },
-});
+const resend = new Resend(process.env.RESEND_API_KEY);
 
-
-export async function sendEmail({ to, subject, text, html }) {
+export async function sendEmail({ to, subject, html }) {
   try {
-    await transporter.sendMail({
-      from: process.env.EMAIL_USER,
+    const result = await resend.emails.send({
+      from: "Glide Notifications <onboarding@resend.dev>",
       to,
       subject,
-      text,
       html,
     });
 
-    console.log("Email sent to", to);
+    console.log("Email sent:", result);
     return true;
   } catch (err) {
-    console.error("Email send error:", err);
+    console.error("Email error:", err);
     return false;
   }
 }
