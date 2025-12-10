@@ -1,8 +1,9 @@
 import express from "express";
 import CampusRide from "../models/CampusRide.js";
+import express from "express";
+import CampusRide from "../models/CampusRide.js";
 import AwayRide from "../models/AwayRide.js";
 import User from "../models/User.js";
-
 import { sendEmail } from "../utils/sendEmail.js";
 
 
@@ -16,61 +17,41 @@ router.put("/glide-campus/book/:rideId", async (req, res) => {
     const { userId } = req.body;
     const { rideId } = req.params;
 
-    console.log("RideId:", rideId, "UserId:", userId);
-
     const ride = await CampusRide.findById(rideId).populate("creator taker");
-
-    console.log("Ride found:", !!ride);
-
-    if (!ride) {
-      return res.status(404).json({ message: "Ride not found" });
-    }
-
-    if (ride.taker) {
-      return res.status(400).json({ message: "This Glide is already booked" });
-    }
+    if (!ride) return res.status(404).json({ message: "Ride not found" });
+    if (ride.taker) return res.status(400).json({ message: "This Glide is already booked" });
 
     ride.taker = userId;
     ride.bookedAt = Date.now();
     await ride.save();
 
-    console.log("Ride saved");
-
     const taker = await User.findById(userId);
-    const creator = ride.creator; // already populated
+    const creator = ride.creator;
 
-    console.log("Taker found:", !!taker, "Creator found:", !!creator);
+    if (taker && creator) {
 
-    if (!taker || !creator) {
-      return res.status(500).json({ message: "User info missing" });
+      sendEmail({
+        to: creator.email,
+        subject: "Your Glide was booked",
+        html: `
+          <h2>Hi ${creator.name},</h2>
+          <p>Your Glide from <b>${ride.source}</b> has been booked.</p>
+          <p><b>Booker:</b> ${taker.name} (${taker.email})</p>
+        `
+      }).catch(err => console.error("Owner email error:", err));
+
+      sendEmail({
+        to: taker.email,
+        subject: "Glide Booking Confirmed",
+        html: `
+          <h2>Hi ${taker.name},</h2>
+          <p>You booked a Glide from <b>${ride.source}</b>.</p>
+          <p><b>Owner:</b> ${creator.name} (${creator.email})</p>
+        `
+      }).catch(err => console.error("Taker email error:", err));
     }
 
-    console.log("Sending owner email...");
-    await sendEmail({
-      to: creator.email,
-      subject: "Your Glide was booked",
-      html: `
-        <h2>Hi ${creator.name},</h2>
-        <p>Your Glide from <b>${ride.source}</b> has been booked.</p>
-        <p><b>Booker:</b> ${taker.name} (${taker.email})</p>
-      `
-    });
-
-    console.log("Owner email sent");
-
-    console.log("Sending taker email...");
-    await sendEmail({
-      to: taker.email,
-      subject: "Glide Booking Confirmed",
-      html: `
-        <h2>Hi ${taker.name},</h2>
-        <p>You booked a Glide from <b>${ride.source}</b>.</p>
-        <p><b>Owner:</b> ${creator.name} (${creator.email})</p>
-      `
-    });
-
-    console.log("Taker email sent");
-
+    // RESPONSE WAS MISSING
     res.json({ message: "Glide booked successfully", ride });
 
   } catch (err) {
@@ -85,21 +66,21 @@ router.post("/glide-campus", async (req, res) => {
     const { source, creator, price } = req.body;
 
     if (!source || !creator || !price) {
-      return res.status(400).json({ 
-        message: "Source, creator and price are required" 
+      return res.status(400).json({
+        message: "Source, creator and price are required"
       });
     }
 
     const newRide = await CampusRide.create({ source, creator, price });
 
-    res.json({ 
-      message: "Campus ride created", 
-      ride: newRide 
+    res.json({
+      message: "Campus ride created",
+      ride: newRide
     });
   } catch (err) {
-    res.status(500).json({ 
-      message: "Server Error", 
-      error: err.message 
+    res.status(500).json({
+      message: "Server Error",
+      error: err.message
     });
   }
 });
@@ -112,9 +93,9 @@ router.get("/glide-campus", async (req, res) => {
     oneMonthAgo.setMonth(oneMonthAgo.getMonth() - 1);
 
     const matchQuery = {
-  ...(source && { source }),
-  taker: { $exists: false },
-};
+      ...(source && { source }),
+      taker: { $exists: false },
+    };
 
 
     const [rides, stats] = await Promise.all([
@@ -234,7 +215,7 @@ router.put("/glide-away/join/:rideId", async (req, res) => {
         `,
       };
 
-      
+
     }
 
     res.json({ message: "Joined ride successfully & emails sent", ride });
