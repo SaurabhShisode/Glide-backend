@@ -37,7 +37,7 @@ router.put("/glide-campus/book/:rideId", async (req, res) => {
     console.log("Ride saved");
 
     const taker = await User.findById(userId);
-    const creator = await User.findById(ride.creator);
+    const creator = ride.creator; // already populated
 
     console.log("Taker found:", !!taker, "Creator found:", !!creator);
 
@@ -48,14 +48,12 @@ router.put("/glide-campus/book/:rideId", async (req, res) => {
     console.log("Sending owner email...");
     await sendEmail({
       to: creator.email,
-      subject: "Your Glide has been booked",
+      subject: "Your Glide was booked",
       html: `
-        <h2>Hello ${creator.name},</h2>
-        <p>Your Glide from <b>${ride.source}</b> has just been booked.</p>
-        <h3>Booker Details:</h3>
-        <p><b>Name:</b> ${taker.name}</p>
-        <p><b>Email:</b> ${taker.email}</p>
-      `,
+        <h2>Hi ${creator.name},</h2>
+        <p>Your Glide from <b>${ride.source}</b> has been booked.</p>
+        <p><b>Booker:</b> ${taker.name} (${taker.email})</p>
+      `
     });
 
     console.log("Owner email sent");
@@ -63,14 +61,12 @@ router.put("/glide-campus/book/:rideId", async (req, res) => {
     console.log("Sending taker email...");
     await sendEmail({
       to: taker.email,
-      subject: "Your Glide Booking is Confirmed",
+      subject: "Glide Booking Confirmed",
       html: `
-        <h2>Hello ${taker.name},</h2>
+        <h2>Hi ${taker.name},</h2>
         <p>You booked a Glide from <b>${ride.source}</b>.</p>
-        <h3>Owner Details:</h3>
-        <p><b>Name:</b> ${creator.name}</p>
-        <p><b>Email:</b> ${creator.email}</p>
-      `,
+        <p><b>Owner:</b> ${creator.name} (${creator.email})</p>
+      `
     });
 
     console.log("Taker email sent");

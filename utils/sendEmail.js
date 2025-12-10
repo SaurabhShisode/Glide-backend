@@ -1,22 +1,18 @@
-import { Resend } from "resend";
-import dotenv from "dotenv";
-dotenv.config();
-
-const resend = new Resend(process.env.RESEND_API_KEY);
+import { transporter } from "./transporter.js";
 
 export async function sendEmail({ to, subject, html }) {
   try {
-    const result = await resend.emails.send({
-      from: "Glide Notifications <onboarding@resend.dev>",
+    const info = await transporter.sendMail({
+      from: `"Glide" <${process.env.BREVO_USER}>`,
       to,
       subject,
       html,
     });
 
-    console.log("Email sent:", result);
+    console.log("Email sent:", info.messageId);
     return true;
-  } catch (err) {
-    console.error("Email error:", err);
+  } catch (error) {
+    console.error("Email sending failed:", error);
     return false;
   }
 }
