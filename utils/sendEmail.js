@@ -10,18 +10,21 @@ const transporter = nodemailer.createTransport({
   },
 });
 
-async function sendTest() {
+// reusable function
+export async function sendEmail({ to, subject, text, html }) {
   try {
     await transporter.sendMail({
       from: process.env.EMAIL_USER,
-      to: "shisodesaurabh48@gmail.com",
-      subject: "Test Email",
-      text: "This is a test email from Glide backend.",
+      to,
+      subject,
+      text,
+      html,
     });
-    console.log("✅ Email sent");
+
+    console.log("Email sent to", to);
+    return true;
   } catch (err) {
     console.error("Email send error:", err);
+    return false;
   }
 }
-
-sendTest();

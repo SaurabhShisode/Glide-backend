@@ -3,9 +3,69 @@ import CampusRide from "../models/CampusRide.js";
 import AwayRide from "../models/AwayRide.js";
 import User from "../models/User.js";
 import nodemailer from "nodemailer";
+import { sendEmail } from "../utils/sendEmail.js";
 
 
 const router = express.Router();
+
+
+router.put("/glide-campus/book/:rideId", async (req, res) => {
+  try {
+    const { userId } = req.body;
+    const { rideId } = req.params;
+
+    const ride = await CampusRide.findById(rideId).populate("creator taker");
+
+    if (!ride) {
+      return res.status(404).json({ message: "Ride not found" });
+    }
+
+    if (ride.taker) {
+      return res.status(400).json({ message: "This Glide is already booked" });
+    }
+
+    ride.taker = userId;
+    ride.bookedAt = Date.now();
+    await ride.save();
+
+    const taker = await User.findById(userId);
+    const creator = ride.creator;
+
+    if (!taker || !creator) {
+      return res.status(500).json({ message: "User info missing" });
+    }
+
+    await sendEmail({
+      to: creator.email,
+      subject: "Your Glide was booked",
+      html: `
+        <h2>Hi ${creator.name},</h2>
+        <p>Your Glide from <b>${ride.source}</b> was booked.</p>
+        <p><b>Booker Details:</b></p>
+        <p>Name: ${taker.name}</p>
+        <p>Email: ${taker.email}</p>
+      `,
+    });
+
+    await sendEmail({
+      to: taker.email,
+      subject: "Glide Booking Confirmed",
+      html: `
+        <h2>Hi ${taker.name},</h2>
+        <p>You booked a Glide from <b>${ride.source}</b>.</p>
+        <p><b>Owner Details:</b></p>
+        <p>Name: ${creator.name}</p>
+        <p>Email: ${creator.email}</p>
+      `,
+    });
+
+    res.json({ message: "Glide booked successfully", ride });
+
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Server Error", error: err.message });
+  }
+});
 
 router.post("/glide-campus", async (req, res) => {
   try {
@@ -39,8 +99,10 @@ router.get("/glide-campus", async (req, res) => {
     oneMonthAgo.setMonth(oneMonthAgo.getMonth() - 1);
 
     const matchQuery = {
-      ...(source && { source }),
-    };
+  ...(source && { source }),
+  taker: { $exists: false },
+};
+
 
     const [rides, stats] = await Promise.all([
       CampusRide.find(matchQuery)
