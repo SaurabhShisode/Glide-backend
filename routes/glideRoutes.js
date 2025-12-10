@@ -190,13 +190,7 @@ router.post("/glide-away", async (req, res) => {
   }
 });
 
-const transporter = nodemailer.createTransport({
-  service: "gmail",
-  auth: {
-    user: process.env.EMAIL_USER,
-    pass: process.env.EMAIL_PASS,
-  },
-});
+
 
 router.put("/glide-away/join/:rideId", async (req, res) => {
   try {
@@ -244,16 +238,7 @@ router.put("/glide-away/join/:rideId", async (req, res) => {
         `,
       };
 
-      // Send emails asynchronously without blocking
-      transporter.sendMail(joinerMailOptions, (err, info) => {
-        if (err) console.error("Error sending joiner email:", err);
-        else console.log("Joiner email sent:", info.response);
-      });
-
-      transporter.sendMail(creatorMailOptions, (err, info) => {
-        if (err) console.error("Error sending creator email:", err);
-        else console.log("Creator email sent:", info.response);
-      });
+      
     }
 
     res.json({ message: "Joined ride successfully & emails sent", ride });
