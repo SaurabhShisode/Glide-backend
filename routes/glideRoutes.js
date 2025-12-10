@@ -8,56 +8,77 @@ const router = express.Router();
 
 
 
-
 router.put("/glide-campus/book/:rideId", async (req, res) => {
   try {
-    console.log("Hit /book endpoint");
+    console.log("1. Booking route hit");
 
     const { userId } = req.body;
     const { rideId } = req.params;
 
+    console.log("2. Params received:", { rideId, userId });
+
     const ride = await CampusRide.findById(rideId).populate("creator taker");
+    console.log("3. Ride lookup complete");
+
     if (!ride) return res.status(404).json({ message: "Ride not found" });
-    if (ride.taker) return res.status(400).json({ message: "This Glide is already booked" });
+
+    if (ride.taker) {
+      console.log("4. Ride already taken");
+      return res.status(400).json({ message: "This Glide is already booked" });
+    }
 
     ride.taker = userId;
     ride.bookedAt = Date.now();
     await ride.save();
+    console.log("4. Ride saved successfully");
 
     const taker = await User.findById(userId);
     const creator = ride.creator;
 
-    if (taker && creator) {
+    console.log("5. User lookup complete");
 
-      sendEmail({
-        to: creator.email,
-        subject: "Your Glide was booked",
-        html: `
-          <h2>Hi ${creator.name},</h2>
-          <p>Your Glide from <b>${ride.source}</b> has been booked.</p>
-          <p><b>Booker:</b> ${taker.name} (${taker.email})</p>
-        `
-      }).catch(err => console.error("Owner email error:", err));
-
-      sendEmail({
-        to: taker.email,
-        subject: "Glide Booking Confirmed",
-        html: `
-          <h2>Hi ${taker.name},</h2>
-          <p>You booked a Glide from <b>${ride.source}</b>.</p>
-          <p><b>Owner:</b> ${creator.name} (${creator.email})</p>
-        `
-      }).catch(err => console.error("Taker email error:", err));
+    if (!taker || !creator) {
+      console.log("6. User missing");
+      return res.status(500).json({ message: "User info missing" });
     }
 
-    // RESPONSE WAS MISSING
+    console.log("6. Sending owner email...");
+    sendEmail({
+      to: creator.email,
+      subject: "Your Glide was booked",
+      html: `
+        <h2>Hi ${creator.name},</h2>
+        <p>Your Glide from <b>${ride.source}</b> has been booked.</p>
+        <p>Booker: ${taker.name} (${taker.email})</p>
+      `
+    })
+      .then(() => console.log("7. Owner email sent"))
+      .catch(err => console.log("7. Owner email failed:", err.message));
+
+    console.log("8. Sending taker email...");
+    sendEmail({
+      to: taker.email,
+      subject: "Glide Booking Confirmed",
+      html: `
+        <h2>Hi ${taker.name},</h2>
+        <p>You booked a Glide from <b>${ride.source}</b>.</p>
+        <p>Owner: ${creator.name} (${creator.email})</p>
+      `
+    })
+      .then(() => console.log("9. Taker email sent"))
+      .catch(err => console.log("9. Taker email failed:", err.message));
+
+    console.log("10. Sending final response");
     res.json({ message: "Glide booked successfully", ride });
 
+    console.log("11. Booking route finished\n");
+
   } catch (err) {
-    console.error("Booking error:", err);
+    console.log("X. Error occurred:", err.message);
     res.status(500).json({ message: "Server Error", error: err.message });
   }
 });
+
 
 
 router.post("/glide-campus", async (req, res) => {
