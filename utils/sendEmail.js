@@ -1,15 +1,13 @@
-import { transporter } from "./transporter.js";
-
 export async function sendEmail({ to, subject, html }) {
   try {
     const info = await transporter.sendMail({
-      from: `"Glide" <${process.env.BREVO_USER}>`,
+      from: `"Glide" <${process.env.EMAIL_FROM}>`,
       to,
       subject,
       html,
     });
 
-    console.log("Email sent:", info.messageId);
+    console.log("Email sent:", info);
     return true;
   } catch (error) {
     console.error("Email sending failed:", error);
