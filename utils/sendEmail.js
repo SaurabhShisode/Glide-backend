@@ -10,7 +10,7 @@ const transporter = nodemailer.createTransport({
   },
 });
 
-// reusable function
+
 export async function sendEmail({ to, subject, text, html }) {
   try {
     await transporter.sendMail({

@@ -35,7 +35,7 @@ router.put("/glide-campus/book/:rideId", async (req, res) => {
       return res.status(500).json({ message: "User info missing" });
     }
 
-    await sendEmail({
+    sendEmail({
       to: creator.email,
       subject: "Your Glide was booked",
       html: `
@@ -47,7 +47,7 @@ router.put("/glide-campus/book/:rideId", async (req, res) => {
       `,
     });
 
-    await sendEmail({
+    sendEmail({
       to: taker.email,
       subject: "Glide Booking Confirmed",
       html: `
