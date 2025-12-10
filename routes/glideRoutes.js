@@ -1,13 +1,12 @@
 import express from "express";
 import CampusRide from "../models/CampusRide.js";
-import express from "express";
-import CampusRide from "../models/CampusRide.js";
 import AwayRide from "../models/AwayRide.js";
 import User from "../models/User.js";
 import { sendEmail } from "../utils/sendEmail.js";
 
-
 const router = express.Router();
+
+
 
 
 router.put("/glide-campus/book/:rideId", async (req, res) => {
