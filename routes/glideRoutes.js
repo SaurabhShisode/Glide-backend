@@ -6,12 +6,40 @@ import { sendEmail } from "../utils/sendEmail.js";
 
 const router = express.Router();
 
+router.post("/glide-campus", async (req, res) => {
+  try {
+    const { source, creator, price } = req.body;
+
+    if (!source || !creator || !price) {
+      return res.status(400).json({
+        message: "Source, creator and price are required"
+      });
+    }
+
+    const newRide = await CampusRide.create({
+      source,
+      creator,
+      price
+    });
+
+    res.json({
+      message: "Campus ride created",
+      ride: newRide
+    });
+  } catch (err) {
+    res.status(500).json({
+      message: "Server Error",
+      error: err.message
+    });
+  }
+});
+
 
 
 router.put("/glide-campus/book/:rideId", async (req, res) => {
   try {
-    const { userId } = req.body;
     const { rideId } = req.params;
+    const { userId } = req.body;
 
     const ride = await CampusRide.findById(rideId).populate("creator taker");
     if (!ride) {
@@ -23,7 +51,7 @@ router.put("/glide-campus/book/:rideId", async (req, res) => {
     }
 
     ride.taker = userId;
-    ride.bookedAt = Date.now();
+    ride.bookedAt = new Date();
     await ride.save();
 
     const taker = await User.findById(userId);
@@ -53,43 +81,22 @@ router.put("/glide-campus/book/:rideId", async (req, res) => {
       `
     };
 
-    await Promise.all([
-      sendEmail(ownerMail),
-      sendEmail(takerMail)
-    ]);
 
-    return res.json({ message: "Glide booked successfully", ride });
+    await Promise.all([sendEmail(ownerMail), sendEmail(takerMail)]);
 
-  } catch (err) {
-    return res.status(500).json({ message: "Server Error", error: err.message });
-  }
-});
-
-
-
-router.post("/glide-campus", async (req, res) => {
-  try {
-    const { source, creator, price } = req.body;
-
-    if (!source || !creator || !price) {
-      return res.status(400).json({
-        message: "Source, creator and price are required"
-      });
-    }
-
-    const newRide = await CampusRide.create({ source, creator, price });
-
-    res.json({
-      message: "Campus ride created",
-      ride: newRide
+    return res.json({
+      message: "Glide booked successfully",
+      ride
     });
   } catch (err) {
-    res.status(500).json({
+    return res.status(500).json({
       message: "Server Error",
       error: err.message
     });
   }
 });
+
+
 
 router.get("/glide-campus", async (req, res) => {
   try {
@@ -100,51 +107,72 @@ router.get("/glide-campus", async (req, res) => {
 
     const matchQuery = {
       ...(source && { source }),
-      taker: { $exists: false },
+      taker: null
     };
-
 
     const [rides, stats] = await Promise.all([
       CampusRide.find(matchQuery)
         .populate("creator", "name email tags")
         .populate("taker", "name email"),
+
       CampusRide.aggregate([
         {
           $match: {
-            ...matchQuery,
-            taker: { $exists: true, $ne: null },
-            createdAt: { $gte: oneMonthAgo },
-          },
+            taker: { $ne: null },
+            createdAt: { $gte: oneMonthAgo }
+          }
         },
         {
           $group: {
             _id: "$source",
-            monthlyUsageCount: { $sum: 1 },
-          },
-        },
-      ]),
+            monthlyUsageCount: { $sum: 1 }
+          }
+        }
+      ])
     ]);
 
+    const statsMap = new Map(stats.map(s => [s._id, s.monthlyUsageCount]));
 
-    const statsMap = new Map(
-      stats.map((item) => [item._id, item.monthlyUsageCount])
-    );
-
-
-    const ridesWithDetails = rides.map((ride) => ({
+    const ridesWithDetails = rides.map(ride => ({
       ...ride.toObject(),
-      monthlyUsageCount: statsMap.get(ride.source) || 0,
-      creatorInfo: {
-        name: ride.creator?.name,
-        email: ride.creator?.email,
-        tags: ride.creator?.tags || [],
-      },
+      monthlyUsageCount: statsMap.get(ride.source) || 0
     }));
-
 
     res.json({ rides: ridesWithDetails });
   } catch (err) {
-    res.status(500).json({ message: "Server Error", error: err.message });
+    res.status(500).json({
+      message: "Server Error",
+      error: err.message
+    });
+  }
+});
+
+
+router.get("/glide/history/:userId", async (req, res) => {
+  try {
+    const { userId } = req.params;
+
+
+    const taken = await CampusRide.find({
+      taker: userId
+    })
+      .populate("creator")
+      .populate("taker");
+
+
+    const posted = await CampusRide.find({
+      creator: userId,
+      taker: { $ne: null }
+    })
+      .populate("creator")
+      .populate("taker");
+
+    res.json({ taken, posted });
+  } catch (err) {
+    res.status(500).json({
+      message: "Server Error",
+      error: err.message
+    });
   }
 });
 
