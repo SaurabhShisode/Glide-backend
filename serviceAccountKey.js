@@ -1,3 +1,6 @@
+import dotenv from "dotenv";
+dotenv.config();
+
 const serviceKey = {
   type: process.env.FIREBASE_TYPE,
   project_id: process.env.FIREBASE_PROJECT_ID,
