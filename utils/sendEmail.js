@@ -1,28 +1,28 @@
 import nodemailer from "nodemailer";
 
-export const transporter = nodemailer.createTransport({
-  host: "smtp.gmail.com",
-  port: 587,
+const transporter = nodemailer.createTransport({
+  host: process.env.BREVO_HOST,
+  port: process.env.BREVO_PORT,
   secure: false,
   auth: {
-    user: process.env.EMAIL_USER,
-    pass: process.env.EMAIL_PASS
+    user: process.env.BREVO_USER,
+    pass: process.env.BREVO_PASS
   }
 });
 
 export async function sendEmail({ to, subject, html }) {
   try {
     const info = await transporter.sendMail({
-      from: process.env.EMAIL_USER,
+      from: "glideforvitb@gmail.com",
       to,
       subject,
       html
     });
 
-    console.log("Email sent:", info.response);
+    console.log("Brevo email sent:", info.response);
     return true;
   } catch (err) {
-    console.error("Email sending failed:", err);
+    console.log("Brevo email failed:", err);
     return false;
   }
 }
