@@ -176,6 +176,108 @@ router.get("/glide/history/:userId", async (req, res) => {
   }
 });
 
+router.get("/profile/stats/:userId", async (req, res) => {
+  try {
+    const { userId } = req.params;
+
+    const today = new Date();
+    const year = today.getFullYear();
+
+    const startOfYear = new Date(year, 0, 1);
+    const startOfMonth = new Date(year, today.getMonth(), 1);
+
+    const campusRides = await CampusRide.find({
+      $or: [
+        { taker: userId },
+        { creator: userId, taker: { $ne: null } }
+      ],
+      bookedAt: { $ne: null, $gte: startOfYear, $lte: today }
+    });
+
+    const awayRides = await AwayRide.find({
+      $or: [
+        { creator: userId },
+        { members: userId }
+      ],
+      createdAt: { $gte: startOfYear, $lte: today }
+    });
+
+    let takenMonth = 0;
+    let postedMonth = 0;
+
+    const heatmap = {};
+
+    for (const r of campusRides) {
+      const date = r.bookedAt.toISOString().split("T")[0];
+
+      if (!heatmap[date]) heatmap[date] = { taken: 0, posted: 0 };
+
+      const isTaken = r.taker?.toString() === userId;
+      const isPosted = r.creator?.toString() === userId && r.taker;
+
+      if (isTaken) {
+        heatmap[date].taken++;
+        if (r.bookedAt >= startOfMonth) takenMonth++;
+      }
+
+      if (isPosted) {
+        heatmap[date].posted++;
+        if (r.bookedAt >= startOfMonth) postedMonth++;
+      }
+    }
+
+ 
+    for (const r of awayRides) {
+      const date = r.createdAt.toISOString().split("T")[0];
+
+      if (!heatmap[date]) heatmap[date] = { taken: 0, posted: 0 };
+
+      const isCreator = r.creator.toString() === userId;
+      const isMember = r.members.some(m => m.toString() === userId);
+
+      if (isCreator) {
+        heatmap[date].posted++;
+        if (r.createdAt >= startOfMonth) postedMonth++;
+      }
+
+      if (isMember && !isCreator) {
+        heatmap[date].taken++;
+        if (r.createdAt >= startOfMonth) takenMonth++;
+      }
+    }
+
+    const heatmapArr = Object.entries(heatmap).map(([date, val]) => ({
+      date,
+      taken: val.taken,
+      posted: val.posted
+    }));
+
+    res.json({
+      stats: {
+        takenMonth,
+        postedMonth,
+
+        takenTotal:
+          campusRides.filter(r => r.taker?.toString() === userId).length +
+          awayRides.filter(
+            r => r.members.some(m => m.toString() === userId) && r.creator.toString() !== userId
+          ).length,
+
+        postedTotal:
+          campusRides.filter(r => r.creator?.toString() === userId && r.taker).length +
+          awayRides.filter(r => r.creator.toString() === userId).length
+      },
+
+      heatmap: heatmapArr
+    });
+
+  } catch (err) {
+    res.status(500).json({
+      message: "Error fetching profile stats",
+      error: err.message
+    });
+  }
+});
 
 
 router.post("/glide-away", async (req, res) => {
@@ -224,7 +326,7 @@ router.put("/glide-away/join/:rideId", async (req, res) => {
     if (joiner && creator) {
       const price = ride.splitPrice ? ride.splitPrice.toFixed(2) : ride.price.toFixed(2);
 
-      // Email to the joiner
+
       const joinerMailOptions = {
         from: process.env.EMAIL_USER,
         to: joiner.email,
@@ -237,7 +339,7 @@ router.put("/glide-away/join/:rideId", async (req, res) => {
         `,
       };
 
-      // Email to the ride creator
+    
       const creatorMailOptions = {
         from: process.env.EMAIL_USER,
         to: creator.email,
