@@ -32,10 +32,9 @@ const userSchema = new mongoose.Schema(
       default: [],
     },
 
-    isVerified: {
-      type: Boolean,
-      default: false,
-    },
+    emailVerified: { type: Boolean, default: false },
+  phoneVerified: { type: Boolean, default: false },
+  phone: { type: String, default: null },
 
     createdAt: {
       type: Date,

@@ -1,16 +1,26 @@
-import jwt from "jsonwebtoken";
+import jwt from "jsonwebtoken"
+import User from "../models/User.js"
 
-const authMiddleware = (req, res, next) => {
-  const token = req.header("x-auth-token");
-  if (!token) return res.status(401).json({ msg: "No token, authorization denied" });
+const authMiddleware = async (req, res, next) => {
+  const token = req.header("x-auth-token")
+
+  if (!token) {
+    return res.status(401).json({ message: "No token, authorization denied" })
+  }
 
   try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    req.user = decoded.id;
-    next();
-  } catch (err) {
-    res.status(401).json({ msg: "Token is not valid" });
-  }
-};
+    const decoded = jwt.verify(token, process.env.JWT_SECRET)
+    const user = await User.findById(decoded.id)
 
-export default authMiddleware;
+    if (!user) {
+      return res.status(401).json({ message: "User not found" })
+    }
+
+    req.user = user
+    next()
+  } catch (err) {
+    res.status(401).json({ message: "Token is not valid" })
+  }
+}
+
+export default authMiddleware

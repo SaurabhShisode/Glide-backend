@@ -1,49 +1,36 @@
-import express from "express";
-import bcrypt from "bcryptjs";
-import jwt from "jsonwebtoken";
-import User from "../models/User.js";
-import { OAuth2Client } from "google-auth-library";
-import admin from "../src/firebaseAdmin.js";
+import express from "express"
+import bcrypt from "bcryptjs"
+import jwt from "jsonwebtoken"
+import User from "../models/User.js"
+import admin from "../src/firebaseAdmin.js"
+import { sendEmail } from "../utils/sendEmail.js"
+import authMiddleware from "../middleware/authMiddleware.js"
 
-const router = express.Router();
-const client = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
-
+const router = express.Router()
 
 const generateToken = (user) => {
-  return jwt.sign({ id: user._id }, process.env.JWT_SECRET, { expiresIn: "7d" });
-};
+  return jwt.sign({ id: user._id }, process.env.JWT_SECRET, { expiresIn: "7d" })
+}
 
-
-
-router.post("/login", async (req, res) => {
-  try {
-    const { email, password } = req.body;
-    const user = await User.findOne({ email });
-    if (!user) return res.status(400).json({ message: "User not found" });
-
-    const isMatch = await bcrypt.compare(password, user.password);
-    if (!isMatch) return res.status(400).json({ message: "Invalid credentials" });
-
-    res.json({ token: generateToken(user),user: {
-        id: user._id,
-        name: user.name,
-        email: user.email,
-        glidePoints: user.glidePoints,
-        tags: user.tags,
-      }, });
-  } catch (err) {
-    res.status(500).json({ message: "Server error" });
-  }
-});
 
 router.post("/register", async (req, res) => {
   try {
-    const { name, email, password } = req.body;
-    const existing = await User.findOne({ email });
-    if (existing) return res.status(400).json({ message: "User already exists" });
+    const { name, email, password } = req.body
 
-    const hashed = await bcrypt.hash(password, 10);
-    const user = await User.create({ name, email, password: hashed });
+    const existing = await User.findOne({ email })
+    if (existing) {
+      return res.status(400).json({ message: "User already exists" })
+    }
+
+    const hashed = await bcrypt.hash(password, 10)
+
+    const user = await User.create({
+      name,
+      email,
+      password: hashed,
+      emailVerified: false,
+      phoneVerified: false
+    })
 
     res.json({
       token: generateToken(user),
@@ -53,28 +40,28 @@ router.post("/register", async (req, res) => {
         email: user.email,
         glidePoints: user.glidePoints,
         tags: user.tags,
-      },
-    });
+        emailVerified: user.emailVerified,
+        phoneVerified: user.phoneVerified
+      }
+    })
   } catch (err) {
-    res.status(500).json({ message: "Server error" });
+    res.status(500).json({ message: "Server error" })
   }
-});
+})
 
 
-router.post("/google", async (req, res) => {
+router.post("/login", async (req, res) => {
   try {
-    const { idToken } = req.body;
-    if (!idToken) return res.status(400).json({ message: "No ID token provided" });
+    const { email, password } = req.body
 
-    const decoded = await admin.auth().verifyIdToken(idToken);
-
-    let user = await User.findOne({ email: decoded.email });
+    const user = await User.findOne({ email })
     if (!user) {
-      user = await User.create({
-        name: decoded.name || decoded.email.split("@")[0],
-        email: decoded.email,
-        password: await bcrypt.hash("1234567", 10),
-      });
+      return res.status(400).json({ message: "User not found" })
+    }
+
+    const isMatch = await bcrypt.compare(password, user.password)
+    if (!isMatch) {
+      return res.status(400).json({ message: "Invalid credentials" })
     }
 
     res.json({
@@ -85,12 +72,137 @@ router.post("/google", async (req, res) => {
         email: user.email,
         glidePoints: user.glidePoints,
         tags: user.tags,
-      },
-    });
+        emailVerified: user.emailVerified,
+        phoneVerified: user.phoneVerified
+      }
+    })
   } catch (err) {
-    console.error("Google Auth Error:", err.message || err);
-    res.status(400).json({ message: "Google authentication failed" });
+    res.status(500).json({ message: "Server error" })
   }
-});
+})
 
-export default router;
+
+router.post("/google", async (req, res) => {
+  try {
+    const { idToken } = req.body
+
+    if (!idToken) {
+      return res.status(400).json({ message: "No ID token provided" })
+    }
+
+    const decoded = await admin.auth().verifyIdToken(idToken)
+
+    let user = await User.findOne({ email: decoded.email })
+
+    if (!user) {
+      user = await User.create({
+        name: decoded.name || decoded.email.split("@")[0],
+        email: decoded.email,
+        password: await bcrypt.hash("google_auth", 10),
+        emailVerified: true,
+        phoneVerified: false
+      })
+    }
+
+    res.json({
+      token: generateToken(user),
+      user: {
+        id: user._id,
+        name: user.name,
+        email: user.email,
+        glidePoints: user.glidePoints,
+        tags: user.tags,
+        emailVerified: user.emailVerified,
+        phoneVerified: user.phoneVerified
+      }
+    })
+  } catch (err) {
+    res.status(400).json({ message: "Google authentication failed" })
+  }
+})
+
+
+router.post("/send-email-verification", async (req, res) => {
+  try {
+    const { userId } = req.body
+    console.log("Sending verification email to:", userId)
+
+    const user = await User.findById(userId)
+    if (!user) return res.status(404).json({ message: "User not found" })
+
+    const token = jwt.sign(
+      { userId },
+      process.env.EMAIL_VERIFY_SECRET,
+      { expiresIn: "15m" }
+    )
+
+    const link = `${process.env.FRONTEND_URL}/verify-email?token=${token}`
+    console.log("Verification link:", link)
+
+    await sendEmail({
+      to: user.email,
+      subject: "Verify your Glide account",
+      html: `<a href="${link}">Verify Email</a>`
+    })
+
+    res.json({ message: "Verification email sent" })
+  } catch (err) {
+    console.error("EMAIL ERROR:", err)
+    res.status(500).json({ message: "Failed to send verification email" })
+  }
+})
+
+
+
+router.get("/verify-email", async (req, res) => {
+  try {
+    const { token } = req.query
+
+    if (!token) {
+      return res.status(400).json({ message: "Token missing" })
+    }
+
+    const decoded = jwt.verify(token, process.env.EMAIL_VERIFY_SECRET)
+
+    await User.findByIdAndUpdate(decoded.userId, {
+      emailVerified: true
+    })
+
+    return res.json({ success: true })
+  } catch (err) {
+    return res.status(400).json({
+      success: false,
+      message: "Invalid or expired token"
+    })
+  }
+})
+
+
+
+
+router.post(
+  "/verify-phone",
+  authMiddleware,
+  async (req, res) => {
+    try {
+      const { firebaseToken } = req.body
+
+      const decoded = await admin.auth().verifyIdToken(firebaseToken)
+
+      if (!decoded.phone_number) {
+        return res.status(400).json({ message: "Phone verification failed" })
+      }
+
+      req.user.phoneVerified = true
+      req.user.phoneNumber = decoded.phone_number
+      await req.user.save()
+
+      res.json({ message: "Phone verified successfully" })
+    } catch {
+      res.status(400).json({ message: "Phone verification failed" })
+    }
+  }
+)
+
+
+export default router
