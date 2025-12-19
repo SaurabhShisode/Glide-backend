@@ -7,6 +7,8 @@ import { sendEmail } from "../utils/sendEmail.js"
 import authMiddleware from "../middleware/authMiddleware.js"
 
 const router = express.Router()
+const isVitEmail = (email) =>
+  email?.toLowerCase().endsWith("@vitbhopal.ac.in")
 
 const generateToken = (user) => {
   return jwt.sign({ id: user._id }, process.env.JWT_SECRET, { expiresIn: "7d" })
@@ -16,6 +18,16 @@ const generateToken = (user) => {
 router.post("/register", async (req, res) => {
   try {
     const { name, email, password } = req.body
+
+    if (!email || !password || !name) {
+      return res.status(400).json({ message: "All fields are required" })
+    }
+
+    if (!isVitEmail(email)) {
+      return res.status(400).json({
+        message: "Only VIT Bhopal email IDs (@vitbhopal.ac.in) are allowed"
+      })
+    }
 
     const existing = await User.findOne({ email })
     if (existing) {
@@ -45,6 +57,7 @@ router.post("/register", async (req, res) => {
       }
     })
   } catch (err) {
+    console.error("Register error:", err)
     res.status(500).json({ message: "Server error" })
   }
 })
@@ -92,6 +105,12 @@ router.post("/google", async (req, res) => {
 
     const decoded = await admin.auth().verifyIdToken(idToken)
 
+    if (!decoded.email || !isVitEmail(decoded.email)) {
+      return res.status(403).json({
+        message: "Only VIT Bhopal Google accounts are allowed"
+      })
+    }
+
     let user = await User.findOne({ email: decoded.email })
 
     if (!user) {
@@ -117,9 +136,11 @@ router.post("/google", async (req, res) => {
       }
     })
   } catch (err) {
+    console.error("Google auth error:", err)
     res.status(400).json({ message: "Google authentication failed" })
   }
 })
+
 
 
 router.post("/send-email-verification", async (req, res) => {
@@ -142,7 +163,11 @@ router.post("/send-email-verification", async (req, res) => {
     await sendEmail({
       to: user.email,
       subject: "Verify your Glide account",
-      html: `<a href="${link}">Verify Email</a>`
+      html: `<p>Please verify your email by clicking the link below:</p>
+      <a href="${link}">Verify Email</a>
+      <p>This link will expire in 15 minutes.</p>
+      <p>If you did not request this, please ignore this email.</p>
+      <p>Happy Gliding!</p>`
     })
 
     res.json({ message: "Verification email sent" })
@@ -180,29 +205,35 @@ router.get("/verify-email", async (req, res) => {
 
 
 
-router.post(
-  "/verify-phone",
-  authMiddleware,
-  async (req, res) => {
-    try {
-      const { firebaseToken } = req.body
+router.post("/verify-phone", authMiddleware, async (req, res) => {
+  try {
+    const { firebaseToken } = req.body
 
-      const decoded = await admin.auth().verifyIdToken(firebaseToken)
+    const decoded = await admin.auth().verifyIdToken(firebaseToken)
 
-      if (!decoded.phone_number) {
-        return res.status(400).json({ message: "Phone verification failed" })
-      }
-
-      req.user.phoneVerified = true
-      req.user.phoneNumber = decoded.phone_number
-      await req.user.save()
-
-      res.json({ message: "Phone verified successfully" })
-    } catch {
-      res.status(400).json({ message: "Phone verification failed" })
+    if (!decoded.phone_number) {
+      return res.status(400).json({ message: "Phone verification failed" })
     }
+
+    const user = await User.findById(req.user)
+    if (!user) {
+      return res.status(404).json({ message: "User not found" })
+    }
+
+    user.phoneVerified = true
+    user.phone = decoded.phone_number
+
+    await user.save()
+
+    res.json({
+      message: "Phone verified successfully",
+      phone: user.phone
+    })
+  } catch (err) {
+    console.error(err)
+    res.status(400).json({ message: "Phone verification failed" })
   }
-)
+})
 
 
 export default router
