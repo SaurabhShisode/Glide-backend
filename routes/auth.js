@@ -217,14 +217,10 @@ router.post("/verify-phone", authMiddleware, async (req, res) => {
       return res.status(400).json({ message: "Phone verification failed" })
     }
 
-    const user = await User.findById(req.user)
-    if (!user) {
-      return res.status(404).json({ message: "User not found" })
-    }
+    const user = req.user   
 
     user.phoneVerified = true
     user.phone = decoded.phone_number
-
     await user.save()
 
     res.json({
@@ -232,7 +228,7 @@ router.post("/verify-phone", authMiddleware, async (req, res) => {
       phone: user.phone
     })
   } catch (err) {
-    console.error(err)
+    console.error("PHONE VERIFY ERROR:", err)
     res.status(400).json({ message: "Phone verification failed" })
   }
 })
