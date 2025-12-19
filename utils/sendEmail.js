@@ -1,28 +1,30 @@
-import nodemailer from "nodemailer";
+import nodemailer from "nodemailer"
 
 const transporter = nodemailer.createTransport({
   host: process.env.BREVO_HOST,
-  port: process.env.BREVO_PORT,
-  secure: false,
+  port: Number(process.env.BREVO_PORT),
+  secure: Number(process.env.BREVO_PORT) === 465,
   auth: {
     user: process.env.BREVO_USER,
     pass: process.env.BREVO_PASS
   }
-});
+})
 
 export async function sendEmail({ to, subject, html }) {
   try {
+    await transporter.verify()
+
     const info = await transporter.sendMail({
-      from: "glideforvitb@gmail.com",
+      from: process.env.EMAIL_FROM,
       to,
       subject,
       html
-    });
+    })
 
-    console.log("Brevo email sent:", info.response);
-    return true;
+    console.log("Brevo email sent:", info.messageId)
+    return true
   } catch (err) {
-    console.log("Brevo email failed:", err);
-    return false;
+    console.error("Brevo email failed:", err)
+    throw err
   }
 }
