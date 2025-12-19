@@ -4,6 +4,7 @@ const transporter = nodemailer.createTransport({
   host: process.env.BREVO_HOST,
   port: Number(process.env.BREVO_PORT),
   secure: Number(process.env.BREVO_PORT) === 465,
+  requireTLS: true,
   auth: {
     user: process.env.BREVO_USER,
     pass: process.env.BREVO_PASS
@@ -15,7 +16,7 @@ export async function sendEmail({ to, subject, html }) {
     await transporter.verify()
 
     const info = await transporter.sendMail({
-      from: process.env.EMAIL_FROM,
+      from: "Glide <glideforvitb@gmail.com>",
       to,
       subject,
       html
