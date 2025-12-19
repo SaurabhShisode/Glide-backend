@@ -145,10 +145,7 @@ router.post("/google", async (req, res) => {
 
 router.post("/send-email-verification", authMiddleware, async (req, res) => {
   try {
-    const user = await User.findById(req.user)
-    if (!user) {
-      return res.status(404).json({ message: "User not found" })
-    }
+    const user = req.user   
 
     if (user.emailVerified) {
       return res.status(400).json({ message: "Email already verified" })
@@ -179,6 +176,7 @@ router.post("/send-email-verification", authMiddleware, async (req, res) => {
     res.status(500).json({ message: "Failed to send verification email" })
   }
 })
+
 
 
 
