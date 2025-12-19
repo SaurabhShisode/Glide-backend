@@ -143,31 +143,34 @@ router.post("/google", async (req, res) => {
 
 
 
-router.post("/send-email-verification", async (req, res) => {
+router.post("/send-email-verification", authMiddleware, async (req, res) => {
   try {
-    const { userId } = req.body
-    console.log("Sending verification email to:", userId)
+    const user = await User.findById(req.user)
+    if (!user) {
+      return res.status(404).json({ message: "User not found" })
+    }
 
-    const user = await User.findById(userId)
-    if (!user) return res.status(404).json({ message: "User not found" })
+    if (user.emailVerified) {
+      return res.status(400).json({ message: "Email already verified" })
+    }
 
     const token = jwt.sign(
-      { userId },
+      { userId: user._id },
       process.env.EMAIL_VERIFY_SECRET,
       { expiresIn: "15m" }
     )
 
     const link = `${process.env.FRONTEND_URL}/verify-email?token=${token}`
-    console.log("Verification link:", link)
 
     await sendEmail({
       to: user.email,
       subject: "Verify your Glide account",
-      html: `<p>Please verify your email by clicking the link below:</p>
-      <a href="${link}">Verify Email</a>
-      <p>This link will expire in 15 minutes.</p>
-      <p>If you did not request this, please ignore this email.</p>
-      <p>Happy Gliding!</p>`
+      html: `
+        <p>Please verify your email by clicking the link below:</p>
+        <a href="${link}">Verify Email</a>
+        <p>This link will expire in 15 minutes.</p>
+        <p>Happy Gliding!</p>
+      `
     })
 
     res.json({ message: "Verification email sent" })
@@ -176,6 +179,7 @@ router.post("/send-email-verification", async (req, res) => {
     res.status(500).json({ message: "Failed to send verification email" })
   }
 })
+
 
 
 
