@@ -209,18 +209,16 @@ router.get("/verify-email", async (req, res) => {
 
 router.post("/verify-phone", authMiddleware, async (req, res) => {
   try {
-    const { firebaseToken } = req.body
+    const { phone } = req.body
 
-    const decoded = await admin.auth().verifyIdToken(firebaseToken)
-
-    if (!decoded.phone_number) {
-      return res.status(400).json({ message: "Phone verification failed" })
+    if (!phone) {
+      return res.status(400).json({ message: "Phone number missing" })
     }
 
-    const user = req.user   
+    const user = req.user
 
     user.phoneVerified = true
-    user.phone = decoded.phone_number
+    user.phone = phone
     await user.save()
 
     res.json({
