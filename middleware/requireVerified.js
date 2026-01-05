@@ -1,11 +1,10 @@
 const requireVerified = (req, res, next) => {
   const user = req.user
 
-  if (!user.emailVerified || !user.phoneVerified) {
+  if (!user.emailVerified) {
     return res.status(403).json({
-      message: "Verification required",
-      emailVerified: user.emailVerified,
-      phoneVerified: user.phoneVerified
+      message: "Email verification required",
+      emailVerified: user.emailVerified
     })
   }
 
