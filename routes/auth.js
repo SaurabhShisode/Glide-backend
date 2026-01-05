@@ -250,5 +250,15 @@ router.post("/save-phone", authMiddleware, async (req, res) => {
   }
 })
 
+router.get("/me", authMiddleware, async (req, res) => {
+  res.json({
+    id: req.user._id,
+    name: req.user.name,
+    email: req.user.email,
+    emailVerified: req.user.emailVerified,
+    phone: req.user.phone
+  })
+})
+
 
 export default router
