@@ -232,6 +232,23 @@ router.post("/verify-phone", authMiddleware, async (req, res) => {
     res.status(400).json({ message: "Phone verification failed" })
   }
 })
+router.post("/save-phone", authMiddleware, async (req, res) => {
+  try {
+    const { phone } = req.body
+    const user = req.user
+
+    if (!phone) {
+      return res.status(400).json({ message: "Phone number required" })
+    }
+
+    user.phone = phone
+    await user.save()
+
+    res.json({ message: "Phone number saved", phone })
+  } catch {
+    res.status(500).json({ message: "Failed to save phone number" })
+  }
+})
 
 
 export default router
