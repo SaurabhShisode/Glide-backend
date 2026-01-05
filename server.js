@@ -14,7 +14,27 @@ import glideRoutes from "./routes/glideRoutes.js";
 const app = express();
 
 
-app.use(cors({ origin: "*", credentials: true }));
+const allowedOrigins = [
+  "https://glide-ruddy.vercel.app",
+  "http://localhost:5173",
+  "http://localhost:3000"
+]
+
+app.use(
+  cors({
+    origin: function (origin, callback) {
+      if (!origin || allowedOrigins.includes(origin)) {
+        callback(null, true)
+      } else {
+        callback(new Error("Not allowed by CORS"))
+      }
+    },
+    credentials: true,
+    allowedHeaders: ["Content-Type", "x-auth-token"],
+    methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"]
+  })
+)
+
 app.use(express.json());
 
 
