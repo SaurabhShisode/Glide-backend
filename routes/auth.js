@@ -250,7 +250,7 @@ router.post("/save-phone", authMiddleware, async (req, res) => {
   }
 })
 
-router.get("/me", authMiddleware, async (req, res) => {
+router.get("/me", authMiddleware, (req, res) => {
   res.json({
     id: req.user._id,
     name: req.user.name,
